@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Agente de IA no WhatsApp</title>
+<style>
+@font-face { font-family: Manrope; src: url(fonts/manrope-latin.woff2) format('woff2'); font-weight: 200 800; font-display: block; }
+:root {
+  --bg: #0a0e1a; --card: #131a2b; --card2: #1c2438; --line: #26304a;
+  --white: #f1f4fa; --muted: #a7b0c2; --blue: #2f6bff; --blue-l: #7ea6ff; --orange: #f2a65a;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1350px; overflow: hidden; background: var(--bg); font-family: Manrope, sans-serif; color: var(--white); }
+#stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+.scene { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity, filter; }
+.kicker { font-size: 32px; letter-spacing: .3em; font-weight: 600; color: var(--blue-l); }
+.h1 { font-weight: 800; letter-spacing: -.035em; line-height: 1.02; }
+.word { display: inline-block; will-change: transform, opacity, filter; }
+.body { font-weight: 300; color: var(--muted); font-size: 42px; line-height: 1.55; }
+.blue { color: var(--blue-l); }
+.dot { position: absolute; border-radius: 50%; background: var(--blue); }
+.ring { position: absolute; border-radius: 50%; border: 2px solid #22305a; }
+
+/* logo */
+.logo { position: absolute; display: flex; align-items: center; gap: 20px; }
+.logo .ball { width: 52px; height: 52px; border-radius: 50%; background: var(--blue); }
+.logo .name { font-weight: 800; font-size: 46px; letter-spacing: -.02em; line-height: 1; }
+.logo .sub { font-size: 19px; letter-spacing: .25em; color: var(--muted); margin-top: 6px; line-height: 1.1; }
+
+/* cena 2 */
+.notif { position: absolute; left: 96px; width: 888px; height: 158px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; padding: 0 32px; gap: 24px; }
+.av { width: 62px; height: 62px; border-radius: 50%; background: #26314d; display: grid; place-items: center; font-weight: 700; font-size: 30px; color: #c9d3ea; flex: none; }
+.notif .t { font-weight: 700; font-size: 34px; }
+.notif .m { font-weight: 300; color: var(--muted); font-size: 31px; margin-top: 6px; }
+.notif .ago { margin-left: auto; color: var(--orange); font-weight: 600; font-size: 31px; }
+.badge { position: absolute; right: -14px; top: -14px; width: 40px; height: 40px; border-radius: 50%; background: #ff4d4d; color: #fff; font-weight: 800; font-size: 22px; display: grid; place-items: center; }
+
+/* cena 3 */
+.item { position: absolute; left: 96px; display: flex; gap: 30px; width: 890px; }
+.num { width: 64px; height: 64px; border-radius: 50%; background: var(--blue); display: grid; place-items: center; font-weight: 800; font-size: 36px; flex: none; }
+.item .t { font-weight: 700; font-size: 50px; line-height: 64px; letter-spacing: -.02em; }
+.item .d { font-weight: 300; color: var(--muted); font-size: 36px; line-height: 1.45; margin-top: 4px; }
+
+/* cena 4 */
+.chat { position: absolute; left: 96px; top: 664px; width: 888px; height: 654px; border-radius: 32px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.bub { position: absolute; font-size: 36px; line-height: 1.45; padding: 26px 30px; border-radius: 24px; }
+.bub.in { left: 40px; top: 40px; width: 656px; background: var(--card2); border-top-left-radius: 6px; }
+.bub.out { right: 40px; top: 220px; width: 690px; background: var(--blue); border-bottom-right-radius: 6px; }
+.typing { position: absolute; right: 40px; top: 220px; width: 140px; height: 76px; border-radius: 24px; background: var(--blue); display: flex; align-items: center; justify-content: center; gap: 12px; }
+.typing i { width: 14px; height: 14px; border-radius: 50%; background: #fff; display: block; }
+.audio { position: absolute; right: 40px; top: 450px; width: 376px; height: 96px; border-radius: 24px; background: var(--blue); display: flex; align-items: center; padding: 0 28px; gap: 18px; overflow: hidden; }
+.audio .prog { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,.14); }
+.play { width: 0; height: 0; border-left: 22px solid #fff; border-top: 13px solid transparent; border-bottom: 13px solid transparent; position: relative; }
+.pause { display: none; gap: 6px; position: relative; }
+.pause i { width: 7px; height: 26px; background: #fff; border-radius: 2px; display: block; }
+.wave { display: flex; align-items: center; gap: 4px; height: 60px; position: relative; }
+.wave i { width: 5px; border-radius: 3px; background: #fff; display: block; }
+.time { font-weight: 600; font-size: 34px; margin-left: auto; position: relative; font-variant-numeric: tabular-nums; }
+.voicetag { position: absolute; right: 40px; bottom: 34px; font-size: 30px; color: var(--muted); font-weight: 500; }
+.mic { position: absolute; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #fff; }
+
+/* cena 5 */
+.cta { position: absolute; left: 50%; top: 1022px; transform: translateX(-50%); width: 582px; height: 118px; border-radius: 60px; background: var(--blue); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 48px; gap: 22px; }
+.handle { position: absolute; width: 100%; text-align: center; top: 1180px; font-weight: 700; font-size: 40px; color: var(--blue-l); }
+
+/* efeitos globais */
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; mix-blend-mode: overlay; }
+#wipe { position: absolute; top: -10%; height: 120%; width: 70%; background: linear-gradient(90deg, transparent, var(--blue) 30%, var(--blue-l) 50%, var(--blue) 70%, transparent); opacity: 0; transform: skewX(-14deg); }
+#vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); pointer-events: none; }
+#grain { position: absolute; left: 0; top: 0; width: 1080px; height: 1350px; opacity: .07; pointer-events: none; }
+#glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; background: radial-gradient(circle, rgba(47,107,255,.22), transparent 65%); pointer-events: none; }
+#particles i { position: absolute; border-radius: 50%; background: var(--blue-l); display: block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+  <div id="particles"></div>
+
+  <!-- CENA 1 -->
+  <div class="scene" id="s1">
+    <div class="ring" id="s1ring" style="left:786px;top:-140px;width:404px;height:404px"></div>
+    <div class="dot" id="s1dot" style="left:650px;top:950px;width:640px;height:640px"></div>
+    <div class="logo" style="left:96px;top:100px" id="s1logo">
+      <div class="ball"></div>
+      <div><div class="name">willweb</div><div class="sub">SOLUÇÕES<br>TECNOLÓGICAS</div></div>
+    </div>
+    <div class="kicker" style="position:absolute;left:96px;top:232px" id="s1kick">ATENDIMENTO NO WHATSAPP</div>
+    <div class="h1" id="s1h" style="position:absolute;left:96px;top:310px;font-size:118px;width:800px"></div>
+    <div id="s1swipe" style="position:absolute;left:96px;top:1205px;font-size:38px;color:var(--muted);display:flex;gap:16px;align-items:center">arrasta pro lado <span style="font-size:44px">→</span></div>
+  </div>
+
+  <!-- CENA 2 -->
+  <div class="scene" id="s2">
+    <div class="kicker" style="position:absolute;left:96px;top:100px" id="s2kick">O PROBLEMA</div>
+    <div class="h1" id="s2h" style="position:absolute;left:96px;top:190px;font-size:104px;width:860px"></div>
+    <div class="body" id="s2b" style="position:absolute;left:96px;top:660px;width:820px">A decisão do paciente acontece nos primeiros minutos. No almoço, à noite, no fim de semana — a mensagem fica esperando e o agendamento vai pra quem respondeu primeiro.</div>
+    <div class="notif" id="n1" style="top:1050px"><div class="av">M</div><div><div class="t">Nova paciente</div><div class="m">Oi, vocês atendem convênio?</div></div><div class="ago" id="n1ago">há 22 min</div><div class="badge">1</div></div>
+    <div class="notif" id="n2" style="top:1230px"><div class="av">R</div><div><div class="t">Contato novo</div><div class="m">Quanto custa a avaliação?</div></div><div class="ago" id="n2ago">há 2 h</div><div class="badge">2</div></div>
+  </div>
+
+  <!-- CENA 3 -->
+  <div class="scene" id="s3">
+    <div class="ring" id="s3ring" style="left:-280px;top:1085px;width:560px;height:560px"></div>
+    <div class="kicker" style="position:absolute;left:96px;top:100px" id="s3kick">A SOLUÇÃO</div>
+    <div class="h1" id="s3h" style="position:absolute;left:96px;top:186px;font-size:112px;width:900px"></div>
+    <div class="item" id="i1" style="top:462px"><div class="num">1</div><div><div class="t">Responde na hora</div><div class="d">Em segundos, no horário que a mensagem chegar</div></div></div>
+    <div class="item" id="i2" style="top:677px"><div class="num">2</div><div><div class="t">Tira as dúvidas</div><div class="d">Serviços, valores, convênios, endereço e horários</div></div></div>
+    <div class="item" id="i3" style="top:892px"><div class="num">3</div><div><div class="t">Conduz ao agendamento</div><div class="d">Leva o paciente até marcar, sem deixar a conversa esfriar</div></div></div>
+    <div class="item" id="i4" style="top:1107px"><div class="num">4</div><div><div class="t">Passa pra você o que importa</div><div class="d">O caso que precisa de gente chega direto na sua mão</div></div></div>
+  </div>
+
+  <!-- CENA 4 -->
+  <div class="scene" id="s4">
+    <div class="kicker" style="position:absolute;left:96px;top:100px" id="s4kick">O DIFERENCIAL</div>
+    <div class="h1" id="s4h" style="position:absolute;left:96px;top:180px;font-size:104px;width:900px"></div>
+    <div class="body" id="s4b" style="position:absolute;left:96px;top:428px;width:820px;font-size:41px;line-height:1.52">Com voz natural, de verdade — não aquela voz robótica de sistema. O paciente ouve e sente que foi atendido.</div>
+    <div class="chat" id="chat">
+      <div class="bub in" id="b1">Boa tarde! Vocês atendem no sábado?</div>
+      <div class="typing" id="typing"><i></i><i></i><i></i></div>
+      <div class="bub out" id="b2">Boa tarde! Atendemos sim, das 8h às 12h. Quer que eu veja um horário pra você?</div>
+      <div class="audio" id="aud">
+        <div class="prog" id="prog"></div>
+        <div class="play" id="play"></div>
+        <div class="pause" id="pause"><i></i><i></i></div>
+        <div class="wave" id="wave"></div>
+        <div class="time" id="atime">0:05</div>
+      </div>
+      <div class="voicetag" id="vtag">voz gerada com tecnologia profissional</div>
+    </div>
+    <div id="eq" style="position:absolute;left:96px;top:1325px;width:888px;height:0"></div>
+  </div>
+
+  <!-- CENA 5 -->
+  <div class="scene" id="s5">
+    <div class="ring" id="s5ring" style="left:240px;top:-260px;width:604px;height:604px"></div>
+    <div class="dot" id="s5dot" style="left:476px;top:136px;width:128px;height:128px"></div>
+    <div id="s5logo" style="position:absolute;width:100%;top:290px;text-align:center">
+      <div style="font-weight:800;font-size:76px;letter-spacing:-.02em;line-height:1">willweb</div>
+      <div style="font-size:26px;letter-spacing:.25em;color:var(--muted);margin-top:22px">SOLUÇÕES TECNOLÓGICAS</div>
+    </div>
+    <div class="h1" id="s5h" style="position:absolute;width:100%;top:448px;text-align:center;font-size:104px"></div>
+    <div class="body" id="s5b" style="position:absolute;left:140px;width:800px;top:790px;text-align:center;font-size:44px;line-height:1.48">Chama no direct que eu faço uma demonstração ao vivo, no seu próprio WhatsApp.</div>
+    <div class="cta" id="cta">Chamar no direct <span>→</span></div>
+    <div class="handle" id="handle">@_willweb</div>
+  </div>
+
+  <div id="wipe"></div>
+  <canvas id="grain" width="590" height="725"></canvas>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+</div>
+
+<script>
+// ---------- utilidades ----------
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const E = {
+  outCubic: (p) => 1 - Math.pow(1 - p, 3),
+  outExpo: (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p)),
+  inCubic: (p) => p * p * p,
+  inOut: (p) => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  outBack: (p) => { const c = 1.9; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); },
+  outElastic: (p) => (p === 0 || p === 1 ? p : Math.pow(2, -10 * p) * Math.sin((p * 10 - .75) * (2 * Math.PI) / 3) + 1),
+};
+function rand(seed) { const x = Math.sin(seed * 9301.17 + 49297.3) * 233280.5; return x - Math.floor(x); }
+
+// títulos quebrados em palavras para animação cinética
+function splitWords(el, html) {
+  el.innerHTML = html.replace(/(<span[^>]*>)?([^<\s]+)(<\/span>)?/g, (m, a, w, b) => `<span class="word">${a || ''}${w}${b || ''}</span>`);
+  let ws = [...el.querySelectorAll('.word')];
+  // pontuação solta gruda na palavra anterior
+  const last = ws[ws.length - 1];
+  if (/^[.?!]$/.test(last.textContent)) { ws[ws.length - 2].innerHTML += last.textContent; last.remove(); ws = ws.slice(0, -1); }
+  return ws;
+}
+const W1 = splitWords($('s1h'), 'Sua clínica perde paciente enquanto o WhatsApp fica <span class="blue">sem</span> <span class="blue">resposta</span>.');
+const W2 = splitWords($('s2h'), 'Quem não é respondido na hora procura outro.');
+const W3 = splitWords($('s3h'), 'Agente de IA no WhatsApp');
+const W4 = splitWords($('s4h'), 'Responde em texto <span class="blue">e</span> <span class="blue">em</span> <span class="blue">áudio</span>.');
+const W5 = splitWords($('s5h'), 'Quer ver o agente respondendo?');
+// "resposta." – mantém o ponto branco como na arte
+// quebras de linha iguais às do post
+$('s1h').style.width = '760px';
+
+// forma de onda
+const NB = 20;
+for (let i = 0; i < NB; i++) $('wave').appendChild(document.createElement('i'));
+const bars = [...$('wave').children];
+// partículas
+const P = [];
+for (let i = 0; i < 38; i++) {
+  const d = document.createElement('i');
+  const s = 3 + rand(i) * 7;
+  d.style.width = d.style.height = s + 'px';
+  $('particles').appendChild(d);
+  P.push({ el: d, x: rand(i + 1) * 1080, y: rand(i + 2) * 1350, v: 18 + rand(i + 3) * 50, ph: rand(i + 4) * 6.28, a: .15 + rand(i + 5) * .45 });
+}
+
+let VOICE = { start: 7.45, dur: 5.48, env: [] };
+window.setVoice = (v) => { VOICE = v; };
+
+// grão de filme
+const gctx = $('grain').getContext('2d');
+const gimg = gctx.createImageData(590, 725);
+function grain(f) {
+  let s = f * 7919 + 1;
+  const d = gimg.data;
+  for (let i = 0; i < d.length; i += 4) {
+    s = (s * 16807) % 2147483647;
+    const v = s & 255;
+    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+  gctx.putImageData(gimg, 0, 0);
+}
+
+// animação de palavras: sobe com blur e leve rotação
+function words(ws, t, t0, step = .07, dur = .55, dir = 1) {
+  ws.forEach((w, i) => {
+    const p = prog(t, t0 + i * step, t0 + i * step + dur);
+    const e = E.outExpo(p);
+    w.style.opacity = clamp(p * 2.2);
+    w.style.transform = `translateY(${(1 - e) * 90 * dir}px) rotate(${(1 - e) * 6}deg) scale(${lerp(.85, 1, e)})`;
+    w.style.filter = `blur(${(1 - e) * 14}px)`;
+  });
+}
+function fadeUp(el, t, t0, dur = .6, dist = 50) {
+  const p = prog(t, t0, t0 + dur), e = E.outCubic(p);
+  el.style.opacity = p;
+  el.style.transform = `translateY(${(1 - e) * dist}px)`;
+  el.style.filter = `blur(${(1 - e) * 8}px)`;
+}
+function popIn(el, t, t0, dur = .55, base = '') {
+  const p = prog(t, t0, t0 + dur);
+  el.style.opacity = clamp(p * 3);
+  el.style.transform = `${base} scale(${p <= 0 ? 0 : E.outBack(p)})`;
+}
+// cena: entrada e saída com transformações diferentes
+function sceneIO(el, t, a, b, kindIn, kindOut) {
+  const IN = .45, OUT = .4;
+  if (t < a - .01 || t > b + .01) { el.style.opacity = 0; el.style.visibility = 'hidden'; return; }
+  el.style.visibility = 'visible';
+  let o = 1, tr = '', fl = '';
+  const pi = prog(t, a, a + IN), po = prog(t, b - OUT, b);
+  if (pi < 1) {
+    const e = E.outExpo(pi);
+    o = clamp(pi * 2);
+    if (kindIn === 'zoom') { tr = `scale(${lerp(1.35, 1, e)})`; fl = `blur(${(1 - e) * 20}px)`; }
+    if (kindIn === 'right') { tr = `translateX(${(1 - e) * 1080}px) skewX(${(1 - e) * -8}deg)`; fl = `blur(${(1 - e) * 12}px)`; }
+    if (kindIn === 'up') { tr = `translateY(${(1 - e) * 600}px) rotate(${(1 - e) * 4}deg)`; fl = `blur(${(1 - e) * 12}px)`; }
+    if (kindIn === 'iris') { el.style.clipPath = `circle(${e * 110}% at 50% 55%)`; o = 1; }
+  } else el.style.clipPath = 'none';
+  if (po > 0) {
+    const e = E.inCubic(po);
+    o = Math.min(o, 1 - po);
+    if (kindOut === 'left') { tr = `translateX(${-e * 1080}px) skewX(${e * 8}deg)`; fl = `blur(${e * 14}px)`; }
+    if (kindOut === 'zoom') { tr = `scale(${lerp(1, 1.6, e)})`; fl = `blur(${e * 22}px)`; }
+    if (kindOut === 'down') { tr = `scale(${lerp(1, .8, e)}) translateY(${e * 200}px)`; fl = `blur(${e * 12}px)`; }
+  }
+  el.style.opacity = o; el.style.transform = tr; el.style.filter = fl;
+}
+
+// ---------- linha do tempo (segundos) ----------
+const S = [[0, 2.4], [2.4, 4.4], [4.4, 6.8], [6.8, 13.0], [13.0, 15.0]];
+
+function render(t) {
+  const f = Math.round(t * 30);
+  grain(f);
+
+  // fundo vivo: brilho que acompanha as cenas + partículas
+  const gx = 540 + Math.sin(t * .7) * 300, gy = 680 + Math.cos(t * .5) * 360;
+  $('glow').style.transform = `translate(${gx - 450}px, ${gy - 450}px) scale(${1 + .15 * Math.sin(t * 2)})`;
+  P.forEach((p, i) => {
+    const y = ((p.y - t * p.v) % 1350 + 1350) % 1350;
+    p.el.style.transform = `translate(${p.x + Math.sin(t + p.ph) * 30}px, ${y}px)`;
+    p.el.style.opacity = p.a * (.6 + .4 * Math.sin(t * 3 + p.ph));
+  });
+
+  // câmera com leve respiração
+  const cam = `scale(${1.02 + .012 * Math.sin(t * 1.3)}) rotate(${.25 * Math.sin(t * .9)}deg)`;
+
+  // ---- CENA 1 ----
+  sceneIO($('s1'), t, ...S[0], 'zoom', 'left');
+  if (t < S[0][1] + .05) {
+    const sh = t < .25 ? (1 - t / .25) * 18 : 0; // tremor no impacto
+    $('s1').style.transform += ` translate(${Math.sin(t * 90) * sh}px, ${Math.cos(t * 80) * sh}px)`;
+    popIn($('s1dot'), t, .2, .9);
+    $('s1dot').style.transform += ` translate(${Math.sin(t * 2) * 14}px, ${Math.cos(t * 2) * 14}px)`;
+    popIn($('s1ring'), t, .1, 1.1);
+    $('s1ring').style.transform += ` rotate(${t * 40}deg)`;
+    fadeUp($('s1logo'), t, .05, .5, -40);
+    const kp = prog(t, .15, .7);
+    $('s1kick').style.opacity = kp;
+    $('s1kick').style.letterSpacing = `${lerp(.8, .3, E.outExpo(kp))}em`;
+    words(W1, t, .35, .085);
+    // glitch em "sem resposta"
+    const g = prog(t, 1.15, 1.42);
+    [W1[8], W1[9]].forEach((w, k) => {
+      if (g > 0 && g < 1) {
+        const j = (rand(f + k) - .5) * 30;
+        w.style.transform += ` translateX(${j}px) skewX(${(rand(f * 3 + k) - .5) * 30}deg)`;
+        w.style.textShadow = `${j / 2}px 0 #ff3b6b, ${-j / 2}px 0 #2fe0ff`;
+      } else w.style.textShadow = g >= 1 ? '0 0 40px rgba(126,166,255,.55)' : 'none';
+    });
+    fadeUp($('s1swipe'), t, 1.4, .5);
+    $('s1swipe').querySelector('span').style.transform = `translateX(${Math.max(0, Math.sin((t - 1.4) * 8)) * 16}px)`;
+  }
+
+  // ---- CENA 2 ----
+  sceneIO($('s2'), t, ...S[1], 'right', 'zoom');
+  if (t > S[1][0] - .05 && t < S[1][1] + .05) {
+    const a = S[1][0];
+    fadeUp($('s2kick'), t, a + .1, .4);
+    words(W2, t, a + .15, .06, .5);
+    fadeUp($('s2b'), t, a + .45, .5, 40);
+    [['n1', .65], ['n2', 1.05]].forEach(([id, d]) => {
+      const p = prog(t, a + d, a + d + .5), e = E.outBack(p);
+      const el = $(id);
+      el.style.opacity = clamp(p * 3);
+      // cai de cima e balança como notificação
+      const shake = p > 0 && p < 1 ? 0 : Math.sin((t - a - d) * 40) * Math.exp(-(t - a - d - .5) * 6) * 6;
+      el.style.transform = `translateY(${(1 - e) * -120}px) scale(${lerp(.9, 1, e)}) rotate(${shake * .3}deg)`;
+      el.style.boxShadow = `0 0 ${40 * Math.max(0, 1 - (t - a - d) / .8)}px rgba(242,166,90,.5)`;
+    });
+    // "há 22 min" pulsa em alerta
+    const pulse = .5 + .5 * Math.sin(t * 12);
+    $('n1ago').style.transform = `scale(${1 + .08 * pulse * (t > a + 1.2)})`;
+    $('n2ago').style.transform = `scale(${1 + .08 * (1 - pulse) * (t > a + 1.4)})`;
+    // relógio "acelerando" – o tempo passa e ninguém responde
+    if (t > a + .7) $('n1ago').textContent = `há ${Math.min(22, Math.floor(lerp(1, 22, prog(t, a + .7, a + 1.5))))} min`;
+    else $('n1ago').textContent = 'há 1 min';
+  }
+
+  // ---- CENA 3 ----
+  sceneIO($('s3'), t, ...S[2], 'iris', 'left');
+  if (t > S[2][0] - .05 && t < S[2][1] + .05) {
+    const a = S[2][0];
+    fadeUp($('s3kick'), t, a + .1, .4);
+    words(W3, t, a + .15, .07, .5);
+    popIn($('s3ring'), t, a + .3, 1);
+    $('s3ring').style.transform += ` rotate(${t * -30}deg)`;
+    ['i1', 'i2', 'i3', 'i4'].forEach((id, i) => {
+      const d = a + .75 + i * .28;
+      const p = prog(t, d, d + .5), e = E.outExpo(p);
+      const el = $(id);
+      el.style.opacity = clamp(p * 2);
+      el.style.transform = `translateX(${(1 - e) * 140}px)`;
+      el.style.filter = `blur(${(1 - e) * 10}px)`;
+      const n = el.querySelector('.num');
+      const pn = prog(t, d, d + .6);
+      n.style.transform = `scale(${pn <= 0 ? 0 : E.outElastic(pn)}) rotate(${(1 - E.outCubic(pn)) * -180}deg)`;
+      n.style.boxShadow = `0 0 0 ${Math.max(0, (t - d) * 60) % 30}px rgba(47,107,255,${.4 * (1 - (Math.max(0, (t - d) * 60) % 30) / 30)})`;
+    });
+  }
+
+  // ---- CENA 4 ----
+  sceneIO($('s4'), t, ...S[3], 'up', 'down');
+  if (t > S[3][0] - .05 && t < S[3][1] + .05) {
+    const a = S[3][0];
+    fadeUp($('s4kick'), t, a + .05, .35);
+    words(W4, t, a + .08, .05, .45);
+    fadeUp($('s4b'), t, a + .25, .45, 30);
+    const cp = prog(t, a + .1, a + .5);
+    $('chat').style.opacity = cp;
+    $('chat').style.transform = `translateY(${(1 - E.outExpo(cp)) * 120}px)`;
+    // mensagem recebida
+    popIn($('b1'), t, 7.0, .45);
+    $('b1').style.transformOrigin = 'top left';
+    // digitando...
+    const tp = t > 7.08 && t < 7.22;
+    $('typing').style.opacity = tp ? 1 : 0;
+    [...$('typing').children].forEach((d, i) => { d.style.transform = `translateY(${Math.sin(t * 25 - i) * 6}px)`; });
+    popIn($('b2'), t, 7.2, .45);
+    $('b2').style.transformOrigin = 'bottom right';
+    popIn($('aud'), t, 7.33, .45);
+    $('aud').style.transformOrigin = 'right center';
+    fadeUp($('vtag'), t, 7.6, .4, 20);
+
+    // tocando a voz – forma de onda real
+    const vt = t - VOICE.start;
+    const playing = vt >= 0 && vt <= VOICE.dur;
+    $('play').style.display = playing ? 'none' : 'block';
+    $('pause').style.display = playing ? 'flex' : 'none';
+    const fp = clamp(vt / VOICE.dur);
+    $('prog').style.width = `${fp * 100}%`;
+    
+    $('atime').textContent = '0:05';
+    if (playing) $('atime').textContent = `0:${String(Math.floor(vt)).padStart(2, '0')}`;
+    bars.forEach((b, i) => {
+      const base = [.35, .6, .45, .9, .55, .75, 1, .6, .85, .4, .7, .95, .5, .8, .65, .45, .9, .55, .7, .4, .85, .6, .5, .75, .45, .35][i];
+      let h = base * 40;
+      if (playing) {
+        const k = Math.floor(vt * 30) - Math.abs(i - NB / 2) * .5;
+        const v = VOICE.env[Math.max(0, Math.round(k))] || 0;
+        h = 8 + v * 52 * (.55 + .45 * Math.sin(i * 1.7 + t * 18) ** 2);
+      }
+      b.style.height = `${Math.max(6, h)}px`;
+      b.style.opacity = !playing || i / NB <= fp + .02 ? 1 : .55;
+    });
+    // pulso de brilho no balão enquanto fala
+    const vv = playing ? (VOICE.env[Math.floor(vt * 30)] || 0) : 0;
+    $('aud').style.boxShadow = `0 0 ${20 + vv * 70}px rgba(47,107,255,${.35 + vv * .5}), 0 0 0 ${vv * 8}px rgba(126,166,255,.25)`;
+    // zoom de câmera no balão de áudio durante a fala
+    const zp = E.inOut(prog(t, 7.5, 8.3)) * (1 - E.inOut(prog(t, 12.3, 12.8)));
+    $('chat').style.transform += ` scale(${1 + .06 * zp})`;
+    $('chat').style.transformOrigin = '80% 75%';
+    $('s4kick').style.opacity = Math.min(+$('s4kick').style.opacity, 1 - .55 * zp);
+    $('s4h').style.opacity = 1 - .5 * zp;
+    $('s4b').style.opacity = Math.min(+$('s4b').style.opacity || 0, 1 - .6 * zp);
+  }
+
+  // ---- CENA 5 ----
+  sceneIO($('s5'), t, ...S[4], 'zoom', 'none');
+  if (t > S[4][0] - .05) {
+    const a = S[4][0];
+    popIn($('s5dot'), t, a + .05, .7);
+    $('s5dot').style.boxShadow = `0 0 ${60 + 30 * Math.sin(t * 6)}px rgba(47,107,255,.7)`;
+    popIn($('s5ring'), t, a, 1);
+    $('s5ring').style.transform += ` rotate(${t * 25}deg)`;
+    fadeUp($('s5logo'), t, a + .15, .45);
+    words(W5, t, a + .25, .06, .45);
+    fadeUp($('s5b'), t, a + .5, .45, 30);
+    const cp = prog(t, a + .7, a + 1.2);
+    const click = t > 14.0 && t < 14.18 ? .93 : 1; // "clique" no botão
+    const breath = t > 14.18 ? 1 + .035 * Math.sin((t - 14.18) * 9) : 1;
+    $('cta').style.opacity = clamp(cp * 2);
+    $('cta').style.transform = `translateX(-50%) scale(${(cp <= 0 ? 0 : E.outBack(cp)) * click * breath})`;
+    const shine = prog(t, 14.05, 14.6);
+    $('cta').style.background = `linear-gradient(110deg, var(--blue) ${shine * 140 - 30}%, #9fbcff ${shine * 140 - 15}%, var(--blue) ${shine * 140}%)`;
+    $('cta').style.boxShadow = `0 0 0 ${t > 14 ? Math.min(40, (t - 14) * 80) : 0}px rgba(47,107,255,${t > 14 ? Math.max(0, .45 - (t - 14) * .9) : 0}), 0 20px 60px rgba(47,107,255,.45)`;
+    $('cta').querySelector('span').style.transform = `translateX(${Math.max(0, Math.sin(t * 7)) * 10}px)`;
+    fadeUp($('handle'), t, a + 1.0, .4, 20);
+  }
+
+  // ---- transições globais: clarão + faixa de luz ----
+  const cuts = [S[1][0], S[2][0], S[3][0], S[4][0]];
+  let fl = 0, wp = -1;
+  cuts.forEach((c) => {
+    fl = Math.max(fl, Math.exp(-Math.pow((t - c) / .07, 2)) * .9);
+    const p = prog(t, c - .3, c + .3);
+    if (p > 0 && p < 1) wp = p;
+  });
+  fl = Math.max(fl, Math.exp(-Math.pow(t / .08, 2)));
+  $('flash').style.opacity = fl;
+  if (wp >= 0) {
+    $('wipe').style.opacity = Math.sin(wp * Math.PI) * .55;
+    $('wipe').style.left = `${lerp(-90, 140, E.inOut(wp))}%`;
+  } else $('wipe').style.opacity = 0;
+
+  $('stage').style.transform = cam;
+}
+window.render = render;
+</script>
+</body>
+</html>
