@@ -4,12 +4,14 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const FPS = 30, DUR = 15, W = 1080, H = 1350;
+const FPS = 30, DUR = 15, W = 1080, H = Number(process.env.H || 1350);
+const SCENE = process.env.SCENE || 'scene.html', OUT = process.env.OUT || 'willweb-agente-ia.mp4';
 const dir = path.dirname(new URL(import.meta.url).pathname);
-const only = process.argv[2]; // "preview": exporta só alguns quadros
+// argumento opcional: lista de tempos para exportar só alguns quadros
+const only = process.argv[2];
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H } });
-await page.goto('file://' + path.join(dir, 'scene.html'));
+await page.goto('file://' + path.join(dir, SCENE));
 await page.evaluate(() => document.fonts.ready);
 await page.evaluate((v) => window.setVoice(v), JSON.parse(readFileSync(path.join(dir, 'voice_env.json'))));
 
@@ -24,7 +26,7 @@ if (only) {
 
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
   '-i', path.join(dir, 'audio/mix.wav'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
-  '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', path.join(dir, 'willweb-agente-ia.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+  '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', path.join(dir, OUT)], { stdio: ['pipe', 'inherit', 'inherit'] });
 const total = FPS * DUR;
 for (let f = 0; f < total; f++) {
   await page.evaluate((t) => window.render(t), f / FPS);
